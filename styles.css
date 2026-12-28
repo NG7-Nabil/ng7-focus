@@ -1,0 +1,795 @@
+/* NG7 FOCUS — pure black AMOLED, silver liquid glass, direct motion. */
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#000;color:#eef0f4;height:100%;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;
+  overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;
+  touch-action:manipulation} /* no double-tap-zoom delay */
+input{font:inherit;color:inherit}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;
+  contain:strict;pointer-events:none}
+/* v13: no tap star anywhere (owner: «و لا تحط نجمة على مكان الضغط») */
+
+.glass{background:
+  radial-gradient(120% 90% at 50% -20%,rgba(255,255,255,.14),rgba(255,255,255,0) 55%),
+  linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 55%,rgba(255,255,255,.065));
+  border:1px solid rgba(255,255,255,.17);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.06),
+    inset 1px 0 0 rgba(255,255,255,.05),inset -1px 0 0 rgba(255,255,255,.05),
+    inset 0 -14px 26px rgba(255,255,255,.028),0 14px 34px rgba(0,0,0,.55);
+  /* v6: no backdrop-filter here — stars move behind glass, so a blur
+     forces a full re-blur repaint every star frame (stutter). The
+     gradient/specular stack keeps the luxury glass look, stars show
+     through clearer, and the compositor just blends. */}
+.glass-chip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);
+  border-radius:999px;padding:5px 12px;font-size:12.5px;color:#d7dae1}
+
+/* ---------- top bar ---------- */
+#topbar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;
+  background:linear-gradient(180deg,rgba(0,0,0,.92) 55%,rgba(0,0,0,0));
+  padding:calc(10px + env(safe-area-inset-top)) 18px 6px}
+#logoBtn{padding:2px;transition:transform .18s ease-out}
+#logoBtn:active{transform:scale(.9)}
+#logoBtn img{height:26px;width:auto;display:block}
+#brand{letter-spacing:.42em;font-size:13px;font-weight:600;color:#cfd3dc}
+#cycleBadge{margin-inline-start:auto}
+
+/* ---------- views ---------- */
+#views{position:fixed;inset:0;z-index:2}
+.view{position:absolute;inset:0;padding:calc(64px + env(safe-area-inset-top)) 18px 118px;
+  overflow-y:auto;overflow-x:hidden;opacity:0;pointer-events:none;
+  touch-action:pan-y;overscroll-behavior:contain;
+  transform:translateY(10px);transition:opacity .28s ease-out,transform .28s ease-out;
+  scrollbar-width:none}
+.view::-webkit-scrollbar{display:none}
+.view.active{opacity:1;pointer-events:auto;transform:none}
+.viewTitle{font-size:22px;font-weight:700;margin:4px 2px 16px;letter-spacing:.02em}
+
+/* ---------- focus ring ---------- */
+#view-focus{display:flex;flex-direction:column;align-items:center;overflow:hidden}
+#ringWrap{position:relative;width:min(82vw,360px);aspect-ratio:1;margin-top:1.5vh;flex:none}
+#ring{width:100%;height:100%;transform:rotate(-90deg)}
+#ringTrack{fill:rgba(255,255,255,.025);stroke:rgba(255,255,255,.13);stroke-width:7}
+#ringTicks{fill:none;stroke:rgba(255,255,255,.16);stroke-width:5;
+  stroke-dasharray:1.6 12.24}
+#ringProg{fill:none;stroke:url(#ringGrad);stroke-width:7;stroke-linecap:round}
+#ringDot{fill:#fff} /* v6: no SVG drop-shadow filters — they repaint
+  every frame of the arc glide; the glass band gives the glow */
+#ringCenter{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;text-align:center;padding:0 34px}
+#phaseLabel{font-size:15px;letter-spacing:.34em;text-indent:.34em;color:#b9bec9;font-weight:600}
+body[data-phase="break"] #phaseLabel,body[data-phase="long"] #phaseLabel{color:#e6e9f0}
+#timeText{font-size:calc(clamp(56px,17vw,78px) * var(--timeScale,1));font-weight:200;letter-spacing:.02em;line-height:1.05;
+  font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 26px rgba(255,255,255,.28)}
+#taskEcho{font-size:14px;color:#aeb4c0;min-height:19px;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cycleDots{display:flex;gap:8px;margin-top:9px}
+#cycleDots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.18);
+  transition:background .3s,box-shadow .3s}
+#cycleDots i.done{background:#fff;box-shadow:0 0 8px rgba(255,255,255,.8)}
+#cycleDots i.now{background:rgba(255,255,255,.55)}
+
+/* ---------- task ---------- */
+#taskBox{width:min(92vw,420px);border-radius:22px;padding:10px 14px 12px;margin-top:2.2vh}
+#taskInput{width:100%;background:none;border:0;outline:0;font-size:16px;text-align:center;
+  color:#fff;padding:4px 2px}
+#taskInput::placeholder{color:#7c828f}
+
+/* ---------- controls ---------- */
+#controls{display:flex;align-items:center;gap:18px;margin-top:2.6vh}
+.ctl{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  transition:transform .15s ease-out}
+.ctl:active{transform:scale(.9)}
+.ctl svg{width:25px;height:25px;fill:#e8eaef}
+[dir="rtl"] #btnSkip svg{transform:scaleX(-1)}
+#btnMain{height:70px;min-width:168px;border-radius:999px;display:flex;align-items:center;
+  justify-content:center;gap:10px;font-size:19px;font-weight:650;color:#fff;
+  transition:transform .15s ease-out}
+#btnMain:active{transform:scale(.95)}
+#btnMain svg{width:27px;height:27px;fill:#fff}
+#subControls{display:flex;gap:10px;margin-top:16px}
+.mini{border-radius:999px;padding:8px 18px;font-size:14px;color:#d7dae1;
+  transition:transform .15s ease-out}
+.mini:active{transform:scale(.93)}
+.mini.danger{color:#ffb4ab}
+
+/* ---------- stats ---------- */
+#statCards{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:560px;margin:0 auto}
+.stat{border-radius:22px;padding:18px 14px;text-align:center}
+.statNum{font-size:34px;font-weight:250;color:#fff;font-variant-numeric:tabular-nums}
+.statLab{font-size:13px;color:#9aa0ad;margin-top:3px}
+.panel{border-radius:24px;padding:16px;max-width:560px;margin:14px auto 0}
+.panelTitle{font-size:15px;font-weight:650;color:#e6e9f0;margin-bottom:12px}
+.panelHead{display:flex;align-items:center;justify-content:space-between}
+.panelHead .panelTitle{margin:0}
+#weekBars{display:flex;align-items:flex-end;gap:8px;height:104px;padding-top:6px}
+.barCol{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;
+  justify-content:flex-end}
+.barVal{font-size:11px;color:#9aa0ad;font-variant-numeric:tabular-nums}
+.bar{width:min(26px,70%);border-radius:8px 8px 3px 3px;min-height:3px;
+  background:linear-gradient(180deg,#fff,#8b909c);box-shadow:0 0 10px rgba(255,255,255,.25);
+}
+.bar.today{background:linear-gradient(180deg,#fff,#c9ccd4);box-shadow:0 0 16px rgba(255,255,255,.55)}
+.barDay{font-size:11.5px;color:#8b909c}
+#historyList{margin-top:6px}
+.histRow{display:flex;align-items:center;gap:10px;padding:10px 2px;
+  border-top:1px solid rgba(255,255,255,.07);font-size:14px}
+.histRow:first-child{border-top:0}
+.histDot{width:8px;height:8px;border-radius:50%;flex:none;background:#fff;
+  box-shadow:0 0 7px rgba(255,255,255,.7)}
+.histDot.skip{background:transparent;border:1.5px solid #6d7280;box-shadow:none}
+.histTask{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e8eaef}
+.histMeta{color:#8b909c;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#historyEmpty{color:#7c828f;font-size:14px;text-align:center;padding:14px 0 6px}
+
+/* ---------- settings ---------- */
+#settingsRoot{max-width:560px;margin:0 auto}
+.setSection{border-radius:24px;padding:6px 16px;margin-bottom:14px}
+.setSectionTitle{font-size:13px;letter-spacing:.22em;color:#9aa0ad;font-weight:650;
+  padding:14px 2px 6px}
+.setRow{display:flex;align-items:center;gap:12px;padding:12px 2px;
+  border-top:1px solid rgba(255,255,255,.07)}
+.setRow:first-of-type{border-top:0}
+.setLab{flex:1;min-width:0}
+.setLab b{display:block;font-size:15px;font-weight:600;color:#eef0f4}
+.setLab small{display:block;font-size:12.5px;color:#8b909c;margin-top:2px;line-height:1.45}
+.stepper{display:flex;align-items:center;gap:4px;flex:none}
+.stepper button{width:40px;height:40px;border-radius:50%;font-size:19px;color:#fff;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+  transition:transform .13s ease-out}
+.stepper button:active{transform:scale(.88)}
+.stepVal{min-width:56px;text-align:center;font-size:16px;font-variant-numeric:tabular-nums}
+.stepVal small{color:#8b909c;font-size:11.5px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:128px;height:40px;background:none;flex:none}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;
+  background:linear-gradient(90deg,rgba(255,255,255,.75),rgba(255,255,255,.2))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:23px;height:23px;
+  border-radius:50%;margin-top:-9px;background:radial-gradient(circle at 35% 30%,#fff,#a9adb8);
+  box-shadow:0 2px 10px rgba(0,0,0,.6),0 0 8px rgba(255,255,255,.35)}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:rgba(255,255,255,.3)}
+input[type=range]::-moz-range-thumb{width:23px;height:23px;border:0;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,#a9adb8)}
+.switch{width:58px;height:36px;border-radius:999px;flex:none;position:relative;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);
+  transition:background .25s ease-out}
+.switch i{position:absolute;top:3px;inset-inline-start:3px;width:28px;height:28px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,#9aa0ad);
+  transition:transform .25s ease-out;box-shadow:0 2px 8px rgba(0,0,0,.55)}
+.switch.on{background:rgba(255,255,255,.34)}
+.switch.on i{transform:translateX(24px)}
+[dir="rtl"] .switch.on i{transform:translateX(-24px)}
+.seg{display:flex;gap:4px;flex:none;background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px}
+.seg button{border-radius:999px;padding:8px 13px;min-height:40px;font-size:13px;color:#b9bec9;
+  transition:background .2s,color .2s,transform .15s;white-space:nowrap}
+.seg button.on{background:rgba(255,255,255,.85);color:#000;font-weight:650}
+.segWrap{flex-wrap:wrap;justify-content:flex-end;border-radius:18px}
+.permState{font-size:12.5px;padding:4px 11px;border-radius:999px;flex:none;
+  border:1px solid rgba(255,255,255,.16);color:#d7dae1}
+.permState.ok{color:#fff;background:rgba(255,255,255,.16)}
+.permBtn{flex:none}
+#aboutBox{text-align:center;color:#9aa0ad;font-size:13.5px;line-height:1.7}
+#aboutBox img{height:30px;margin:4px auto 6px;display:block;opacity:.92}
+#aboutNote{font-size:12.5px;color:#7c828f}
+
+/* ---------- bottom pill ---------- */
+#pillbar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);
+  bottom:calc(16px + env(safe-area-inset-bottom));width:min(92vw,400px);height:68px;
+  border-radius:999px;display:flex;padding:6px;touch-action:none;user-select:none;
+  -webkit-user-select:none}
+#pill{position:absolute;top:6px;bottom:6px;border-radius:999px;pointer-events:none;
+  background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.1));
+  border:1px solid rgba(255,255,255,.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -8px 14px rgba(255,255,255,.06),
+    0 6px 18px rgba(0,0,0,.45);
+  /* position is driven by rAF smoothing in app.js (glide to nearest
+     option); a CSS transition here would fight it and jump */}
+.tab{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;color:#9aa0ad;font-size:12px;border-radius:999px;
+  transition:color .25s}
+.tab svg{width:23px;height:23px}
+.tab.active{color:#fff}
+
+/* ---------- confirm / toast ---------- */
+#confirmWrap{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);
+  display:grid;place-items:center;padding:24px}
+#confirmWrap[hidden]{display:none}
+#confirmBox{border-radius:26px;padding:22px;width:min(88vw,340px);text-align:center}
+#confirmText{font-size:16px;line-height:1.6;margin-bottom:18px}
+#confirmBtns{display:flex;gap:10px;justify-content:center}
+#toast{position:fixed;z-index:21;left:50%;transform:translateX(-50%) translateY(-8px);
+  top:calc(66px + env(safe-area-inset-top));border-radius:999px;padding:10px 20px;
+  font-size:14px;color:#fff;opacity:0;transition:opacity .3s ease-out,transform .3s ease-out;
+  pointer-events:none;max-width:88vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+
+/* ---------- AMOLED dim during focus ---------- */
+body.dim #views,body.dim #topbar{opacity:var(--dimOpacity,.42)}
+body.dim #pillbar{opacity:calc(var(--dimOpacity,.42) + .13)}
+#views,#topbar,#pillbar{transition:opacity .8s ease-out}
+
+@media (min-width:760px){
+  #ringWrap{width:min(40vh,340px)}
+  .view{padding-top:72px}
+  #taskBox{margin-top:14px}
+  #controls{margin-top:16px}
+  #subControls{margin-top:12px}
+}
+@media (max-height:700px){
+  #ringWrap{width:min(68vw,300px)}
+  #taskBox{margin-top:12px}
+  #controls{margin-top:14px}
+}
+
+.setRow.stack{flex-direction:column;align-items:stretch;gap:10px}
+.setRow.stack .seg{width:100%}
+.setRow.stack .seg button{flex:1;padding:8px 4px}
+.setRow.stack .mini{align-self:flex-start}
+
+/* ---------- liquid-glass touches ---------- */
+.glass-btn{position:relative;overflow:hidden;isolation:isolate;
+  transition:transform .16s cubic-bezier(.22,.61,.21,1)}
+.glass-btn::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:0;
+  background:
+    radial-gradient(90px 60px at var(--px,50%) var(--py,0%),rgba(255,255,255,.34),rgba(255,255,255,0) 70%),
+    linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.02) 46%,rgba(255,255,255,.07));
+  opacity:.75;transition:opacity .18s ease-out;pointer-events:none}
+.glass-btn::after{content:"";position:absolute;inset:1px;border-radius:inherit;z-index:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -10px 18px rgba(255,255,255,.05);
+  pointer-events:none}
+.glass-btn:active{transform:scale(.955)}
+.glass-btn:active::before{opacity:1}
+.glass-btn>*{position:relative;z-index:1}
+.ctl,.mini{position:relative;overflow:hidden}
+.ctl::before,.mini::before{content:"";position:absolute;inset:0;border-radius:inherit;
+  background:radial-gradient(60px 44px at var(--px,50%) var(--py,0%),rgba(255,255,255,.3),rgba(255,255,255,0) 70%);
+  opacity:0;transition:opacity .18s ease-out;pointer-events:none}
+.ctl:active::before,.mini:active::before{opacity:1}
+
+/* idle: two glass start choices */
+#startChoices{display:flex;gap:14px;margin-top:2.6vh;width:min(92vw,420px)}
+.start-choice{flex:1;height:74px;border-radius:26px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;color:#fff}
+.choiceLabel{font-size:16.5px;font-weight:650;letter-spacing:.01em}
+.choiceTime{font-size:15px;font-weight:300;color:#c9ccd4;font-variant-numeric:tabular-nums}
+#btnStartWork{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px rgba(255,255,255,.05),
+  0 16px 36px rgba(0,0,0,.6),0 0 26px rgba(255,255,255,.1)}
+
+/* ready: one big glass start */
+#readyBox{margin-top:2.6vh;width:min(92vw,420px)}
+#btnReadyStart{width:100%;height:76px;border-radius:999px;display:flex;align-items:center;
+  justify-content:center;gap:12px;font-size:20px;font-weight:700;color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 16px 38px rgba(0,0,0,.62),
+  0 0 34px rgba(255,255,255,.14)}
+#btnReadyStart svg{width:27px;height:27px;fill:#fff}
+[dir="rtl"] #btnReadyStart svg{transform:scaleX(-1)}
+#readyTime{font-weight:300;color:#d7dae1;font-variant-numeric:tabular-nums}
+#readyHint{font-size:13.5px;color:#aeb4c0;margin-top:2px}
+body[data-status="ready"] #phaseLabel{color:#fff}
+body[data-status="ready"] #ringProg{stroke-width:8}
+
+/* glass ring: thick translucent band + traveling highlight */
+#ringGlass{fill:rgba(255,255,255,.018);stroke:rgba(255,255,255,.07);stroke-width:15}
+/* v13: shine arc is STATIC (was a 16s infinite rotation = perpetual
+   SVG repaint behind everything, pure lag decoration) */
+#ringShine{fill:none;stroke:rgba(255,255,255,.5);stroke-width:2.4;stroke-linecap:round;
+  stroke-dasharray:52 865;transform-origin:160px 160px;
+  transform:rotate(-38deg);opacity:.55}
+body.dim #ringShine{opacity:.25}
+#ringGrad stop{transition:stop-color .8s ease-out}
+body[data-phase="break"] #ringGrad stop:nth-child(2){stop-color:#eef0f4}
+body[data-phase="long"] #ringGrad stop:nth-child(3){stop-color:#d7dae1}
+
+/* phase morph: direct, no rebound */
+#ringWrap.phase-morph{animation:phaseMorph .55s cubic-bezier(.22,.61,.21,1)}
+@keyframes phaseMorph{0%{transform:scale(.982);opacity:.55}100%{transform:scale(1);opacity:1}}
+
+/* glass cards: top-edge light line */
+.stat,.panel,.setSection,#taskBox{position:relative;overflow:hidden;
+  contain:layout paint} /* card repaints stay inside the card */
+.stat::before,.panel::before,.setSection::before,#taskBox::before{content:"";
+  position:absolute;top:0;left:12%;right:12%;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)}
+@media (prefers-reduced-motion:reduce){
+  #ringWrap.phase-morph{animation:none}
+}
+@media (min-width:760px){#startChoices,#readyBox{margin-top:16px}}
+@media (max-height:700px){#startChoices,#readyBox{margin-top:14px}
+  .start-choice{height:66px}#btnReadyStart{height:68px}}
+
+/* ---------- v3: glass intensity, goal, settings search/preview ---------- */
+body[data-glass="low"] .glass{background:
+  radial-gradient(120% 90% at 50% -20%,rgba(255,255,255,.08),rgba(255,255,255,0) 55%),
+  linear-gradient(150deg,rgba(255,255,255,.06),rgba(255,255,255,.02) 55%,rgba(255,255,255,.04))}
+body[data-glass="high"] .glass{background:
+  radial-gradient(120% 90% at 50% -20%,rgba(255,255,255,.2),rgba(255,255,255,0) 55%),
+  linear-gradient(150deg,rgba(255,255,255,.15),rgba(255,255,255,.045) 55%,rgba(255,255,255,.09))}
+body[data-glass="low"] .glass-btn::before{opacity:.4}
+body[data-glass="high"] .glass-btn::before{opacity:1}
+#goalTrack{height:9px;border-radius:999px;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.12);overflow:hidden}
+#goalFill{height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#8b909c,#fff);
+  box-shadow:0 0 12px rgba(255,255,255,.5)}
+#goalBox .panelTitle{margin-bottom:10px}
+#settingsSticky{position:sticky;top:-14px;z-index:4;max-width:560px;margin:0 auto 14px;
+  padding:6px 0 12px;background:linear-gradient(180deg,#000 86%,transparent)}
+#previewBox{border-radius:20px;padding:10px 16px;display:flex;align-items:center;gap:12px}
+#previewLabel{font-size:12px;letter-spacing:.24em;color:#9aa0ad;font-weight:650}
+#previewTime{font-size:calc(30px * var(--timeScale,1));font-weight:200;color:#fff;
+  font-variant-numeric:tabular-nums;line-height:1;margin-inline-start:auto;
+  text-shadow:0 0 18px rgba(255,255,255,.3)}
+#previewDot{width:11px;height:11px;border-radius:50%;background:#fff;flex:none;
+  box-shadow:0 0 12px rgba(255,255,255,.85)}
+#settingsSearch{width:100%;margin-top:10px;border-radius:999px;padding:11px 18px;
+  background:rgba(18,19,23,.92);border:1px solid rgba(255,255,255,.15);
+  color:#fff;font-size:15px;outline:0}
+#settingsSearch::placeholder{color:#7c828f}
+.setSection{content-visibility:auto;contain-intrinsic-size:auto 320px}
+
+/* ================= v4 chained motion system =================
+   «حركات سلسلة متتالية و متتابعة مثل حركة النجوم في NG7 ، يعني بكون كل شي
+   يكبر و يصغر بسلاسة و مربوط ببعضو» + «90 فريم و سلاسة بدون لاغ» +
+   «و بدون تقطيع». One easing, one duration scale, staggered hand-offs,
+   transform/opacity ONLY (never width/height/top/left/filter/shadow),
+   display-refresh driven. No overshoot, no rebound, no jumps. */
+:root{
+  --ease:cubic-bezier(.22,.61,.21,1);       /* smooth ease-out, direct */
+  --ease-soft:cubic-bezier(.33,.66,.24,1);
+  --d-micro:180ms; --d-std:320ms; --d-grand:520ms; --stagger:55ms;
+  --grow-from:.92;
+}
+body[data-motion="gentle"]{
+  --d-micro:220ms; --d-std:420ms; --d-grand:640ms; --stagger:70ms;
+  --grow-from:.955;
+}
+body[data-motion="minimal"]{
+  --d-micro:1ms; --d-std:1ms; --d-grand:1ms; --stagger:0ms; --grow-from:1;
+}
+body[data-motion="minimal"] *,body[data-motion="minimal"] *::before,
+body[data-motion="minimal"] *::after{
+  animation-duration:1ms!important;animation-delay:0ms!important;
+  transition-duration:1ms!important;transition-delay:0ms!important;
+}
+
+/* chained grow-in: each element grows/fades in sequence, handing off */
+.chain-in{will-change:transform,opacity;
+  animation:chainIn var(--d-std) var(--ease) both;
+  animation-delay:calc(var(--cd,0ms) + var(--ci,0) * var(--stagger))}
+@keyframes chainIn{
+  from{opacity:.15;transform:scale(var(--grow-from)) translateY(12px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+#btnReadyStart.chain-in{transform-origin:50% -30px} /* grows out of the ring */
+.setRow.chain-in{animation-duration:var(--d-micro)}
+
+/* ring: continuous glide while running (arc + dot), settle otherwise */
+#ringProg{transition:stroke-dashoffset var(--d-std) var(--ease)}
+body.ring-live #ringProg{transition:stroke-dashoffset 1s linear}
+#ringDot{transition:transform var(--d-std) var(--ease)}
+body.ring-live #ringDot{transition:transform 1s linear}
+#ringWrap{transition:transform var(--d-std) var(--ease),opacity var(--d-std) var(--ease)}
+body[data-status="paused"] #ringWrap{transform:scale(.985)}
+#timeText{transition:opacity var(--d-std) var(--ease);display:block}
+body[data-status="paused"] #timeText{opacity:.72}
+.settle-in{animation:settleIn var(--d-std) var(--ease) both}
+@keyframes settleIn{from{transform:scale(.985);opacity:.72}
+  to{transform:scale(1);opacity:1}}
+/* finish: one gentle grow/shrink pulse + light sweep, never rebound */
+.finish-pulse{animation:finishPulse var(--d-grand) var(--ease-soft) both}
+@keyframes finishPulse{0%{transform:scale(1)}45%{transform:scale(1.032)}
+  100%{transform:scale(1)}}
+.icon-swap svg,.icon-swap #mainLabel{animation:iconSwap var(--d-micro) var(--ease) both}
+@keyframes iconSwap{from{opacity:.35;transform:scale(.82) rotate(-9deg)}
+  to{opacity:1;transform:scale(1) rotate(0)}}
+.digit-pulse{animation:digitPulse var(--d-std) var(--ease-soft) both}
+@keyframes digitPulse{0%{transform:scale(1)}40%{transform:scale(1.055)}
+  100%{transform:scale(1)}}
+
+#pill{left:0} /* rAF glide promotes itself; no permanent layer */
+.tab{transition:color var(--d-micro) var(--ease),transform var(--d-micro) var(--ease)}
+.tab:active{transform:scale(.94)}
+
+/* stats: bars grow sequentially, goal fills by transform */
+.bar{transition:none;transform-origin:50% 100%}
+.bars-in .bar{animation:barGrow var(--d-grand) var(--ease) both;
+  animation-delay:calc(var(--ci,0) * var(--stagger))}
+@keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+#goalFill{width:100%;transform:scaleX(0);transform-origin:0 50%;
+  transition:transform var(--d-grand) var(--ease)}
+[dir="rtl"] #goalFill{transform-origin:100% 50%}
+
+/* confirm + toast: grow in chained with backdrop, shrink back out */
+#confirmWrap{animation:confirmIn var(--d-micro) var(--ease) both;
+  transition:opacity var(--d-micro) var(--ease)}
+@keyframes confirmIn{from{opacity:0}to{opacity:1}}
+#confirmWrap.closing{opacity:0}
+#confirmBox{transition:transform var(--d-micro) var(--ease)}
+#confirmWrap.closing #confirmBox{transform:scale(.94) translateY(10px)}
+#toast{transform:translateX(-50%) translateY(-8px) scale(.94);
+  transition:opacity var(--d-std) var(--ease),transform var(--d-std) var(--ease)}
+#toast.show{transform:translateX(-50%) translateY(0) scale(1)}
+
+/* micro-motion on controls, same easing everywhere */
+.switch i{transition:transform var(--d-micro) var(--ease)}
+.seg button{transition:background var(--d-micro) var(--ease),
+  color var(--d-micro) var(--ease),transform var(--d-micro) var(--ease)}
+.seg button:active{transform:scale(.93)}
+.stepper button{transition:transform var(--d-micro) var(--ease)}
+#logoBtn{transition:transform var(--d-micro) var(--ease)}
+#logoBtn:active{transform:scale(.9)}
+.cycleDots i,#cycleDots i{transition:background var(--d-std) var(--ease),
+  transform var(--d-std) var(--ease)}
+#cycleDots i.done{transform:scale(1.25)}
+
+/* v13 lag purge: NO backdrop-filter anywhere. Even the small pill bar
+   re-blurred whatever scrolled/moved behind it every frame in
+   WebView. Gradient glass with a deeper base reads the same luxury
+   and composites for free. Glass intensity drives base depth. */
+#pillbar{background:
+  radial-gradient(120% 140% at 50% -30%,rgba(255,255,255,.16),rgba(255,255,255,0) 55%),
+  linear-gradient(160deg,rgba(28,30,36,.92),rgba(10,11,14,.94))}
+body[data-glass="low"] #pillbar{background:
+  linear-gradient(160deg,rgba(22,24,29,.88),rgba(8,9,12,.9))}
+body[data-glass="high"] #pillbar{background:
+  radial-gradient(120% 140% at 50% -30%,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),
+  linear-gradient(160deg,rgba(36,39,47,.95),rgba(12,13,17,.97))}
+@media (prefers-reduced-motion:reduce){
+  .chain-in,.bars-in .bar,.finish-pulse,.settle-in{animation:none}
+}
+
+.chain-fade{will-change:opacity;animation:chainFade var(--d-std) var(--ease) both;
+  animation-delay:calc(var(--cd,0ms) + var(--ci,0) * var(--stagger))}
+@keyframes chainFade{from{opacity:.2}to{opacity:1}}
+/* ================= v7 professional glass task field =================
+   «على ايش بتذاكر؟» — tap, keyboard opens, he types it himself.
+   No saved choices. Floating label, focus glow, clear/done glass
+   buttons, keyboard-chained layout. Gradient glass only (v6 law). */
+#taskBox{display:flex;align-items:center;gap:10px;min-height:68px;
+  border-radius:34px;padding:7px 10px 7px 16px;cursor:text;
+  transition:transform var(--d-std) var(--ease),border-color var(--d-std) var(--ease),
+    box-shadow var(--d-std) var(--ease)}
+[dir="rtl"] #taskBox{padding:7px 16px 7px 10px}
+#taskBox.focused{transform:scale(1.015);border-color:rgba(255,255,255,.48);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -14px 26px rgba(255,255,255,.05),
+    0 0 0 1px rgba(255,255,255,.14),0 0 34px rgba(255,255,255,.16),0 18px 40px rgba(0,0,0,.6)}
+#taskBox.filled{border-color:rgba(255,255,255,.3)}
+#taskIcon{width:21px;height:21px;flex:none;fill:none;stroke:#8b909c;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;
+  transition:stroke var(--d-micro) var(--ease),transform var(--d-micro) var(--ease)}
+#taskBox.focused #taskIcon{stroke:#fff;transform:rotate(-6deg) scale(1.08)}
+#taskField{position:relative;flex:1;min-width:0;height:54px}
+#taskLabel{position:absolute;inset-inline-start:2px;top:50%;pointer-events:none;
+  font-size:17px;font-weight:600;color:#c9ccd4;white-space:nowrap;
+  transform:translateY(-50%);transform-origin:0 50%;
+  transition:transform var(--d-std) var(--ease),color var(--d-std) var(--ease)}
+[dir="rtl"] #taskLabel{transform-origin:100% 50%}
+#taskBox.focused #taskLabel,#taskBox.filled #taskLabel{
+  transform:translateY(-26px) scale(.72);color:#9aa0ad}
+#taskInput{position:absolute;inset-inline:0;bottom:1px;width:100%;height:32px;
+  background:none;border:0;outline:0;padding:0 2px;font-size:17px;font-weight:550;
+  text-align:start;color:#fff;caret-color:#fff;opacity:0;
+  transition:opacity var(--d-micro) var(--ease)}
+#taskBox.focused #taskInput,#taskBox.filled #taskInput{opacity:1}
+#taskInput::placeholder{color:#6d7280;font-weight:400}
+#taskInput::selection{background:rgba(255,255,255,.32);color:#fff}
+#taskClear,#taskDone{width:44px;height:44px;flex:none;border-radius:50%;
+  display:grid;place-items:center;color:#d7dae1;
+  background:radial-gradient(120% 90% at 50% -20%,rgba(255,255,255,.16),rgba(255,255,255,0) 55%),
+    linear-gradient(150deg,rgba(255,255,255,.1),rgba(255,255,255,.03));
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform var(--d-micro) var(--ease),opacity var(--d-micro) var(--ease)}
+#taskClear[hidden],#taskDone[hidden]{display:none}
+#taskClear:active,#taskDone:active{transform:scale(.9)}
+#taskClear svg,#taskDone svg{width:19px;height:19px;fill:none;stroke:currentColor;
+  stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+#taskDone{color:#000;background:linear-gradient(160deg,#fff,#c9ccd4);
+  border-color:rgba(255,255,255,.7);box-shadow:0 0 20px rgba(255,255,255,.28)}
+/* running: task as a glass capsule inside the ring */
+#taskEcho{height:28px;display:flex;align-items:center;justify-content:center;
+  max-width:88%;padding:0 14px;border-radius:999px;font-size:13.5px;color:#eef0f4;
+  background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+  opacity:0;transform:scale(.92);
+  transition:opacity var(--d-std) var(--ease),transform var(--d-std) var(--ease)}
+#taskEcho.on{opacity:1;transform:scale(1)}
+/* keyboard open: chained glide — stage rises, ring shrinks a breath,
+   pill steps aside, everything returns when the keyboard closes */
+#view-focus{transition:opacity var(--d-std) var(--ease),transform var(--d-std) var(--ease)}
+body.kb-open #view-focus.active{
+  /* PWA: visualViewport reports keyboard height; APK adjustResize
+     already shrinks the stage, so --kb stays 0 and no double shift */
+  transform:translateY(calc(-1 * clamp(0px, var(--kb,0px) * .45, 186px)))}
+#ringWrap{transition:transform var(--d-std) var(--ease),opacity var(--d-std) var(--ease),
+  margin-bottom var(--d-std) var(--ease)}
+body.kb-open #ringWrap{transform:scale(.82);margin-bottom:-34px}
+body.kb-open #topbar{opacity:.35}
+#pillbar{transition:opacity var(--d-std) var(--ease),transform var(--d-std) var(--ease)}
+body.kb-open #pillbar{opacity:0;pointer-events:none;
+  transform:translateX(-50%) translateY(26px) scale(.94)}
+@media (max-height:700px){body.kb-open #ringWrap{transform:scale(.76);margin-bottom:-44px}}
+
+/* ================= v8 focus-mode layout =================
+   owner: «لما اضغط بدء الساعة تروح للنص و تبقى بس الازرار المهمة و
+   لما اوقف ترجع فوق و كلو بسلاسة و انت افهم و اعرف اللي لازم يتسوى»
+   Start -> clock glides to the exact screen center, grows a breath,
+   task field / header / pill shrink away in chain, only the important
+   buttons remain under it. Stop/finish -> clock glides back up and
+   everything grows back in sequence. FLIP-style: layout positions are
+   fixed (absolute stage), only transform/opacity animate, --ringShift
+   is measured in JS (viewport center - idle ring center). */
+:root{
+  --ring:min(82vw,360px);
+  --ringTop:calc(64px + env(safe-area-inset-top) + 1.5vh);
+  --ringShift:0px;
+}
+@media (min-width:760px){:root{--ring:min(40vh,340px);
+  --ringTop:calc(72px + env(safe-area-inset-top) + 1.5vh)}}
+@media (max-height:700px){:root{--ring:min(68vw,300px)}}
+
+#view-focus{display:block;padding:0}
+#ringWrap{position:absolute;left:50%;top:var(--ringTop);width:var(--ring);
+  margin:0;--ringScale:1;--ringY:0px;
+  transform:translate(-50%,var(--ringY)) scale(var(--ringScale));
+  transition:transform var(--d-grand) var(--ease),opacity var(--d-std) var(--ease)}
+body.focus-mode #ringWrap{--ringScale:1.06;--ringY:var(--ringShift)}
+body.focus-mode[data-status="paused"] #ringWrap{
+  transform:translate(-50%,var(--ringY)) scale(1.045)}
+body.kb-open #ringWrap{transform:translate(-50%,0) scale(.82);margin-bottom:0}
+@media (max-height:700px){
+  body.kb-open #ringWrap{transform:translate(-50%,0) scale(.76)}}
+/* ring animations compose with the center glide, never fight it */
+.settle-in{animation:settleIn8 var(--d-std) var(--ease) both}
+@keyframes settleIn8{
+  from{transform:translate(-50%,var(--ringY)) scale(calc(var(--ringScale)*.985));opacity:.72}
+  to{transform:translate(-50%,var(--ringY)) scale(var(--ringScale));opacity:1}}
+.finish-pulse{animation:finishPulse8 var(--d-grand) var(--ease-soft) both}
+@keyframes finishPulse8{
+  0%{transform:translate(-50%,var(--ringY)) scale(var(--ringScale))}
+  45%{transform:translate(-50%,var(--ringY)) scale(calc(var(--ringScale)*1.032))}
+  100%{transform:translate(-50%,var(--ringY)) scale(var(--ringScale))}}
+#ringWrap.phase-morph{animation:phaseMorph8 .55s var(--ease)}
+@keyframes phaseMorph8{
+  0%{transform:translate(-50%,var(--ringY)) scale(calc(var(--ringScale)*.982));opacity:.55}
+  100%{transform:translate(-50%,var(--ringY)) scale(var(--ringScale));opacity:1}}
+
+/* idle stage: task + start choices under the upper clock */
+#taskBox{position:absolute;left:50%;margin:0;
+  top:calc(var(--ringTop) + var(--ring) + 2.2vh);
+  transform:translateX(-50%);
+  transition:transform var(--d-grand) var(--ease),opacity var(--d-std) var(--ease),
+    visibility 0s linear 0s,border-color var(--d-std) var(--ease),
+    box-shadow var(--d-std) var(--ease)}
+#taskBox.focused{transform:translateX(-50%) scale(1.015)}
+#taskBox.chain-in{animation-name:chainInCentered}
+@keyframes chainInCentered{
+  from{opacity:.15;transform:translateX(-50%) scale(var(--grow-from)) translateY(12px)}
+  to{opacity:1;transform:translateX(-50%) scale(1) translateY(0)}}
+#taskClear,#taskDone{width:48px;height:48px}
+#startChoices,#readyBox{position:absolute;left:50%;margin:0;
+  top:calc(var(--ringTop) + var(--ring) + 2.2vh + 68px + 2.6vh);
+  transform:translateX(-50%)}
+
+/* important buttons: one elegant row under the centered clock */
+#controls{position:absolute;left:50%;margin:0;
+  top:calc(50% + var(--ring)*.53 + 26px);transform:translateX(-50%)}
+#subControls{position:absolute;left:50%;margin:0;
+  top:calc(50% + var(--ring)*.53 + 118px);transform:translateX(-50%)}
+body.focus-mode .ctl{width:62px;height:62px}
+body.focus-mode #btnMain{height:76px;min-width:190px;font-size:20px}
+.mini{min-height:48px;padding:10px 20px}
+
+/* focus mode: everything secondary shrinks/fades away in chain.
+   Return delays stagger the grow-back: pill -> header -> task. */
+#topbar{transition:transform var(--d-grand) var(--ease) 110ms,
+  opacity var(--d-std) var(--ease) 110ms,visibility 0s linear 0s}
+#pillbar{transition:transform var(--d-grand) var(--ease) 55ms,
+  opacity var(--d-std) var(--ease) 55ms,visibility 0s linear 0s}
+body.focus-mode #taskBox{opacity:0;pointer-events:none;visibility:hidden;
+  transform:translateX(-50%) translateY(16px) scale(.94);
+  transition:transform var(--d-grand) var(--ease),opacity var(--d-std) var(--ease),
+    visibility 0s linear var(--d-grand)}
+body.focus-mode #topbar{opacity:0;pointer-events:none;visibility:hidden;
+  transform:translateY(-16px) scale(.98);
+  transition:transform var(--d-grand) var(--ease) 55ms,
+    opacity var(--d-std) var(--ease) 55ms,visibility 0s linear var(--d-grand)}
+body.focus-mode #pillbar{opacity:0;pointer-events:none;visibility:hidden;
+  transform:translateX(-50%) translateY(28px) scale(.94);
+  transition:transform var(--d-grand) var(--ease) 110ms,
+    opacity var(--d-std) var(--ease) 110ms,visibility 0s linear var(--d-grand)}
+/* dim setting must not resurrect hidden chrome in focus mode */
+body.focus-mode.dim #topbar,body.focus-mode.dim #pillbar{opacity:0}
+@media (prefers-reduced-motion:reduce){
+  .settle-in,.finish-pulse,#ringWrap.phase-morph{animation:none}}
+/* READY: stop sits under the big start button, not at focus position */
+body[data-status="ready"] #subControls{
+  top:calc(var(--ringTop) + var(--ring) + 2.2vh + 68px + 2.6vh + 90px)}
+
+/* ================= v9 liquid bottom menu (motion like the video) =================
+   owner: «انت كمان خذ شوية تعديلات تفيدك من اللي ارسلتهم للباقي و القائمة
+   تحت مثل الفيديو» + correction «لا مو تحط الشمس تحت، اقصد القائمة تسوي
+   مثل الفيديو مو تنسخها باللي فيها !» — the menu MOVES like the video
+   (liquid droplet indicator slides/stretches, icons morph, settles on the
+   nearest option); its contents stay FOCUS's own (تركيز/إحصائيات/الإعدادات).
+   No sun, no day/night toggle, no light theme: pure-black AMOLED only.
+   Stretch is transform scaleX/scaleY around the true center, sheen is a
+   transform-translated gradient: compositor-only, 90fps budget kept. */
+#pill{overflow:hidden;transform-origin:50% 50%}
+.pillSheen{position:absolute;inset:-40% -30%;pointer-events:none;
+  background:linear-gradient(105deg,transparent 32%,rgba(255,255,255,.34) 50%,
+    transparent 68%);
+  transform:translateX(var(--sheen,0%));opacity:var(--sheenOp,0)}
+.tab svg{transition:transform var(--d-std) var(--ease),opacity var(--d-std) var(--ease);
+  transform:scale(.92);opacity:.72}
+.tab span{transition:transform var(--d-std) var(--ease),opacity var(--d-std) var(--ease);
+  transform:scale(.96);opacity:.8}
+.tab.active svg{transform:scale(1.15) translateY(-1px);opacity:1}
+.tab.active span{transform:scale(1.07);opacity:1;font-weight:700}
+.tab.pressing svg{transform:scale(1.04)}
+.tab.pressing span{transform:scale(1)}
+/* premium typography/spacing polish (borrowed subset, FOCUS identity) */
+.viewTitle{font-size:23px;line-height:1.25}
+.statLab{line-height:1.5}
+.setLab b{line-height:1.4}
+.panelTitle{line-height:1.45}
+.tab{line-height:1.35}
+button:focus-visible,input:focus-visible{
+  outline:2px solid rgba(255,255,255,.75);outline-offset:2px}
+
+/* ================= v10 one-timeline tab transition =================
+   owner's video: «ليش هيك القائمة» — Settings ghosted readable over
+   Focus and the capsule looked like two highlights. Root cause was
+   three clocks: pill 340-520ms, outgoing view delayed 120ms + 320ms
+   fade, incoming chains to ~580ms, active icon lit at tap time while
+   the capsule (stretched 1.33x) was still travelling.
+   Fix: --viewDur (set in JS from pill travel) drives BOTH views.
+   Outgoing leaves over ~62% with NO delay; incoming starts at 8%
+   and lands with the pill on a complementary curve. Overlap is a brief low-opacity
+   crossfade only — never two readable screens, never a black gap
+   (stars/topbar/pill stay, incoming is already rising). */
+/* v12 crossover: outgoing gone by 50% of the shared duration,
+   incoming rises from 12% — the two opacities cross low (~0.25) and
+   briefly, so even a frame held by a busy WebView main thread never
+   shows two readable screens. Compositor-only opacity/transform:
+   under load the transition skips ahead on time, it does not stage. */
+:root{--viewDur:320ms}
+.view,#view-focus{visibility:hidden;
+  transform:translateX(calc(var(--viewDir,1) * 8px)) scale(.997);
+  transition:opacity calc(var(--viewDur)*.45) cubic-bezier(.4,0,.2,1) 0s,
+    transform calc(var(--viewDur)*.45) cubic-bezier(.4,0,.2,1) 0s,
+    visibility 0s linear calc(var(--viewDur)*.48)}
+.view.active,#view-focus.active{visibility:visible;transform:none;
+  transition:opacity calc(var(--viewDur)*.82) cubic-bezier(.4,0,.2,1) calc(var(--viewDur)*.18),
+    transform calc(var(--viewDur)*.88) cubic-bezier(.4,0,.2,1) 0s,
+    visibility 0s linear 0s}
+.view.leaving,#view-focus.leaving{opacity:0;pointer-events:none;
+  transform:translateX(calc(var(--viewDir,1)*-8px)) scale(.995);
+  transition:opacity calc(var(--viewDur)*.45) cubic-bezier(.4,0,.2,1) 0s,
+    transform calc(var(--viewDur)*.45) cubic-bezier(.4,0,.2,1) 0s,
+    visibility 0s linear calc(var(--viewDur)*.48)}
+.view.active.leaving{opacity:1;pointer-events:auto;visibility:visible}
+
+/* ================= v11 menu like NOTES + NG7, settings static =================
+   owner: «سوي القائمة مثل قائمة notes و قائمة NG7 و حسنها» +
+   «ما قلتلك كل الاعدادت تنزلق، بس القائمة». ONLY the bottom menu
+   slides (liquid capsule, press-glide, 1:1 drag, settle nearest).
+   Settings segments/switches are clean static glass: obvious selected
+   state, subtle tap feedback, no sliding indicator, no finger-follow. */
+.seg button.on{background:linear-gradient(160deg,#fff,#cfd3dc);color:#000;
+  font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 14px rgba(0,0,0,.4)}
+.seg button:active{transform:scale(.95)}
+.switch{transition:background .22s ease-out,transform .15s ease-out}
+.switch:active{transform:scale(.96)}
+/* NOTES pressed bar: whole menu breathes down a breath while held */
+#pillbar.pressed{transform:translateX(-50%) scale(.99,.97);
+  transition:transform .18s var(--ease),opacity var(--d-std) var(--ease)}
+body.focus-mode #pillbar.pressed,body.kb-open #pillbar.pressed{transform:translateX(-50%)}
+.tab{min-width:0;min-height:56px}
+.tab span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tab svg{flex:none}
+#pillbar.dragging #pill{box-shadow:inset 0 1px 0 rgba(255,255,255,.75),
+  inset 0 -8px 14px rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.5),
+  0 0 22px rgba(220,230,245,.16)}
+
+/* ================= v14 VISIBLE entry («ليش ما في انيميشن الدخول») =================
+   Why v13 was invisible on his POCO: its CSS timeline started at
+   parse, behind the Android launch window + WebView load, so most of
+   the 760ms had already elapsed before the first visible frame — and
+   14-24px / scale .96 was too subtle to read anyway.
+   v14: markup holds the from-state (html.entry-hold, static stars
+   behind, no black gap, no flash of final UI); JS adds .entry-play
+   only after a double rAF past first paint, so the whole ~1080ms
+   sequence happens in front of his eyes: NG7 header settles, the
+   ring arc sweeps itself drawn and the droplet dot settles at the
+   top, time grows in, task capsule, start buttons, sub-controls,
+   and the bottom menu rises LAST. One timeline, transform/opacity
+   (plus the one entry arc's dashoffset), no rebound, no ghost text.
+   Tap anywhere skips instantly; gentle stretches time x1.25 via
+   --entryScale; minimal / reduced-motion / toggle-off never hold. */
+#ringEntry{fill:none;stroke:url(#ringGrad);stroke-width:7;stroke-linecap:round;
+  stroke-dasharray:917.3;stroke-dashoffset:917.3;opacity:0;pointer-events:none}
+#ringEntryDot{fill:#fff;opacity:0;pointer-events:none;
+  transform-box:fill-box;transform-origin:center}
+/* held from-state (first paint already here) */
+html.entry-hold body:not(.focus-mode) #topbar{opacity:0;transform:translateY(-24px) scale(.97)}
+html.entry-hold #ringWrap{opacity:0;
+  transform:translate(-50%,calc(var(--ringY) + 38px)) scale(calc(var(--ringScale)*.90))}
+html.entry-hold #ringCenter{opacity:0;transform:scale(.90)}
+html.entry-hold body:not(.focus-mode) #taskBox{opacity:0;
+  transform:translateX(-50%) translateY(34px) scale(.94)}
+html.entry-hold #startChoices,html.entry-hold #readyBox,
+html.entry-hold #controls{opacity:0;
+  transform:translateX(-50%) translateY(40px) scale(.93)}
+html.entry-hold #subControls{opacity:0;
+  transform:translateX(-50%) translateY(44px) scale(.93)}
+html.entry-hold body:not(.focus-mode) #pillbar{opacity:0;
+  transform:translateX(-50%) translateY(52px) scale(.94)}
+/* the played timeline (delays chain hand-off to hand-off) */
+html.entry-play body:not(.focus-mode) #topbar{
+  animation:bootTop calc(.48s*var(--entryScale,1)) var(--ease) both}
+html.entry-play #ringWrap{
+  animation:bootRing calc(.62s*var(--entryScale,1)) var(--ease)
+    calc(.05s*var(--entryScale,1)) both}
+html.entry-play #ringEntry{
+  animation:bootArc calc(.72s*var(--entryScale,1)) var(--ease)
+    calc(.08s*var(--entryScale,1)) both}
+html.entry-play #ringEntryDot{
+  animation:bootDot calc(.30s*var(--entryScale,1)) var(--ease)
+    calc(.68s*var(--entryScale,1)) both}
+html.entry-play #ringCenter{
+  animation:bootCenter calc(.54s*var(--entryScale,1)) var(--ease)
+    calc(.24s*var(--entryScale,1)) both}
+html.entry-play body:not(.focus-mode) #taskBox{
+  animation:bootCentered calc(.50s*var(--entryScale,1)) var(--ease)
+    calc(.36s*var(--entryScale,1)) both}
+html.entry-play #startChoices,html.entry-play #readyBox,
+html.entry-play #controls{
+  animation:bootCentered calc(.50s*var(--entryScale,1)) var(--ease)
+    calc(.46s*var(--entryScale,1)) both}
+html.entry-play #subControls{
+  animation:bootCentered calc(.46s*var(--entryScale,1)) var(--ease)
+    calc(.54s*var(--entryScale,1)) both}
+html.entry-play body:not(.focus-mode) #pillbar{
+  animation:bootPill calc(.52s*var(--entryScale,1)) var(--ease)
+    calc(.56s*var(--entryScale,1)) both}
+@keyframes bootTop{from{opacity:0;transform:translateY(-24px) scale(.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes bootRing{
+  from{opacity:0;transform:translate(-50%,calc(var(--ringY) + 38px))
+    scale(calc(var(--ringScale)*.90))}
+  to{opacity:1;transform:translate(-50%,var(--ringY)) scale(var(--ringScale))}}
+@keyframes bootArc{
+  0%{opacity:0;stroke-dashoffset:917.3}
+  12%{opacity:1}
+  82%{opacity:1;stroke-dashoffset:0}
+  100%{opacity:0;stroke-dashoffset:0}}
+@keyframes bootDot{
+  0%{opacity:0;transform:scale(0)}
+  45%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1)}}
+@keyframes bootCenter{from{opacity:0;transform:scale(.90)}
+  to{opacity:1;transform:scale(1)}}
+@keyframes bootCentered{
+  from{opacity:0;transform:translateX(-50%) translateY(40px) scale(.93)}
+  to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+@keyframes bootPill{
+  from{opacity:0;transform:translateX(-50%) translateY(52px) scale(.94)}
+  to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+/* tap-skip lands instantly: no transition glide after class drop */
+html.entry-instant #topbar,html.entry-instant #ringWrap,
+html.entry-instant #ringCenter,html.entry-instant #taskBox,
+html.entry-instant #startChoices,html.entry-instant #readyBox,
+html.entry-instant #controls,html.entry-instant #subControls,
+html.entry-instant #pillbar{transition:none!important;animation:none!important}
+@media (prefers-reduced-motion:reduce){
+  html.entry-hold #topbar,html.entry-hold #ringWrap,html.entry-hold #ringCenter,
+  html.entry-hold #taskBox,html.entry-hold #startChoices,html.entry-hold #readyBox,
+  html.entry-hold #controls,html.entry-hold #subControls,html.entry-hold #pillbar,
+  html.entry-play #topbar,html.entry-play #ringWrap,html.entry-play #ringCenter,
+  html.entry-play #taskBox,html.entry-play #startChoices,html.entry-play #readyBox,
+  html.entry-play #controls,html.entry-play #subControls,html.entry-play #pillbar,
+  html.entry-play #ringEntry,html.entry-play #ringEntryDot{
+    animation:none;opacity:1}}

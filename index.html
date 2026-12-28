@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="booting entry-hold">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>NG7 FOCUS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="assets/ng7-letters.webp" as="image">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+
+<header id="topbar">
+  <button id="logoBtn" type="button" aria-label="NG7">
+    <img src="assets/ng7-letters.webp" alt="NG7" draggable="false">
+  </button>
+  <div id="brand"><span>FOCUS</span></div>
+  <div id="cycleBadge" class="glass-chip" hidden></div>
+</header>
+
+<main id="views">
+  <!-- ============ FOCUS ============ -->
+  <section id="view-focus" class="view active">
+    <div id="ringWrap">
+      <svg id="ring" viewBox="0 0 320 320" aria-hidden="true">
+        <defs>
+          <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset=".45" stop-color="#c9ccd4"/>
+            <stop offset=".75" stop-color="#7d828e"/>
+            <stop offset="1" stop-color="#e8eaef"/>
+          </linearGradient>
+        </defs>
+        <circle id="ringGlass" cx="160" cy="160" r="146"/>
+        <circle id="ringTrack" cx="160" cy="160" r="146"/>
+        <circle id="ringTicks" cx="160" cy="160" r="132"/>
+        <circle id="ringProg" cx="160" cy="160" r="146"/>
+        <circle id="ringShine" cx="160" cy="160" r="146"/>
+        <circle id="ringDot" r="5"/>
+        <circle id="ringEntry" cx="160" cy="160" r="146"/>
+        <circle id="ringEntryDot" cx="306" cy="160" r="6"/>
+      </svg>
+      <div id="ringCenter">
+        <div id="phaseLabel">تركيز</div>
+        <div id="timeText" dir="ltr">25:00</div>
+        <div id="taskEcho"></div>
+        <div id="readyHint" hidden></div>
+        <div id="cycleDots" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div id="taskBox" class="glass">
+      <svg id="taskIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <div id="taskField">
+        <label id="taskLabel" for="taskInput">على ايش بتذاكر؟</label>
+        <input id="taskInput" type="text" maxlength="60" autocomplete="off"
+               autocapitalize="sentences" spellcheck="false"
+               enterkeyhint="done" placeholder="">
+      </div>
+      <button id="taskClear" type="button" hidden aria-label="clear">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <button id="taskDone" type="button" hidden aria-label="done">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+      </button>
+    </div>
+
+    <div id="startChoices">
+      <button id="btnStartWork" class="glass glass-btn start-choice" type="button">
+        <span class="choiceLabel" id="workChoiceLabel">بدء الشغل</span>
+        <span class="choiceTime" id="workChoiceTime" dir="ltr">25:00</span>
+      </button>
+      <button id="btnStartBreak" class="glass glass-btn start-choice" type="button">
+        <span class="choiceLabel" id="breakChoiceLabel">بدء الراحة</span>
+        <span class="choiceTime" id="breakChoiceTime" dir="ltr">05:00</span>
+      </button>
+    </div>
+
+    <div id="readyBox" hidden>
+      <button id="btnReadyStart" class="glass glass-btn" type="button">
+        <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <span id="readyLabel"></span>
+        <span id="readyTime" dir="ltr">05:00</span>
+      </button>
+    </div>
+
+    <div id="controls">
+      <button id="btnReset" class="ctl glass" type="button" aria-label="reset">
+        <svg viewBox="0 0 24 24"><path d="M12 5V1.8L6.8 6 12 10.2V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+      </button>
+      <button id="btnMain" class="glass" type="button">
+        <svg id="icoPlay" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <svg id="icoPause" viewBox="0 0 24 24" style="display:none"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+        <span id="mainLabel"></span>
+      </button>
+      <button id="btnSkip" class="ctl glass" type="button" aria-label="skip">
+        <svg viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM16 6h2.4v12H16z"/></svg>
+      </button>
+    </div>
+    <div id="subControls">
+      <button id="btnPlus" class="mini glass" type="button" dir="ltr">+1:00</button>
+      <button id="btnStop" class="mini glass" type="button"></button>
+    </div>
+  </section>
+
+  <!-- ============ STATS ============ -->
+  <section id="view-stats" class="view">
+    <h2 class="viewTitle" data-i18n="stats"></h2>
+    <div id="statCards">
+      <div class="stat glass"><div class="statNum" id="stTodaySessions">0</div><div class="statLab" data-i18n="todaySessions"></div></div>
+      <div class="stat glass"><div class="statNum" id="stTodayMin">0</div><div class="statLab" data-i18n="todayMin"></div></div>
+      <div class="stat glass"><div class="statNum" id="stWeekMin">0</div><div class="statLab" data-i18n="weekMin"></div></div>
+      <div class="stat glass"><div class="statNum" id="stTotalMin">0</div><div class="statLab" data-i18n="totalMin"></div></div>
+    </div>
+    <div class="glass panel" id="goalBox" hidden>
+      <div class="panelTitle" id="goalText"></div>
+      <div id="goalTrack"><div id="goalFill"></div></div>
+    </div>
+    <div class="glass panel">
+      <div class="panelTitle" id="weekTitle" data-i18n="last7"></div>
+      <div id="weekBars"></div>
+    </div>
+    <div class="glass panel">
+      <div class="panelHead">
+        <div class="panelTitle" data-i18n="history"></div>
+        <button id="btnClearHist" class="mini glass" type="button" data-i18n="clear"></button>
+      </div>
+      <div id="historyList"></div>
+      <div id="historyEmpty" data-i18n="noHistory"></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="view-settings" class="view">
+    <h2 class="viewTitle" data-i18n="settings"></h2>
+    <div id="settingsSticky">
+      <div id="previewBox" class="glass">
+        <span id="previewLabel"></span>
+        <span id="previewTime" dir="ltr">25:00</span>
+        <span id="previewDot" aria-hidden="true"></span>
+      </div>
+      <input id="settingsSearch" type="search" autocomplete="off">
+    </div>
+    <div id="settingsRoot"></div>
+    <div id="aboutBox" class="glass panel">
+      <img src="assets/ng7-letters.webp" alt="NG7" draggable="false">
+      <div>NG7 FOCUS · v14</div>
+      <div id="aboutNote"></div>
+    </div>
+  </section>
+</main>
+
+<nav id="pillbar" class="glass" aria-label="tabs" role="tablist">
+  <div id="pill"><span class="pillSheen" aria-hidden="true"></span></div>
+  <button class="tab active" data-view="focus" type="button" role="tab" aria-selected="true">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span data-i18n="tabFocus">تركيز</span>
+  </button>
+  <button class="tab" data-view="stats" type="button" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <span data-i18n="tabStats">إحصائيات</span>
+  </button>
+  <button class="tab" data-view="settings" type="button" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24"><path d="M4 7h9M17.5 7H20M4 12h3.5M12 12h8M4 17h11M19.5 17H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="7" r="2.3" fill="currentColor"/><circle cx="9.5" cy="12" r="2.3" fill="currentColor"/><circle cx="17" cy="17" r="2.3" fill="currentColor"/></svg>
+    <span data-i18n="tabSettings">الإعدادات</span>
+  </button>
+</nav>
+
+<div id="confirmWrap" hidden>
+  <div id="confirmBox" class="glass">
+    <div id="confirmText"></div>
+    <div id="confirmBtns">
+      <button id="confirmNo" class="mini glass" type="button"></button>
+      <button id="confirmYes" class="mini glass danger" type="button"></button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="glass" hidden></div>
+
+<script>
+/* v14 early tap-skip: a tap during launch (before app.js init runs)
+   must still skip the entry. Inert once entry classes are gone. */
+window.__entrySkip = false;
+addEventListener("pointerdown", function(){
+  var d = document.documentElement;
+  if(!d.classList.contains("booting")) return;
+  window.__entrySkip = true;
+  d.classList.add("entry-instant");
+  d.classList.remove("booting", "entry-hold", "entry-play");
+  d.dataset.entry = "done";
+}, {passive:true});
+</script>
+<script src="app.js"></script>
+</body>
+</html>

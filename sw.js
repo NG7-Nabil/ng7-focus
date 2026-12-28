@@ -4,10 +4,7 @@
 const CACHE = "ng7-focus-v14";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js",
-  "./manifest.webmanifest", "./icon.svg", "./favicon.png",
-  "./icons/icon-192.png", "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
-  "./assets/ng7-letters.webp", "./assets/water-drop.mp3", "./assets/finish.mp3"
+  "./manifest.webmanifest", "./icon.svg"
 ];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE)

@@ -150,14 +150,19 @@
     <div id="settingsRoot"></div>
     <div id="aboutBox" class="glass panel">
       <span class="ng7Letters" role="img" aria-label="NG7"></span>
-      <div>NG7 FOCUS · v14</div>
+      <div>NG7 FOCUS · v15</div>
       <div id="aboutNote"></div>
     </div>
   </section>
 </main>
 
 <nav id="pillbar" class="glass" aria-label="tabs" role="tablist">
-  <div id="pill"><span class="pillSheen" aria-hidden="true"></span></div>
+  <div id="pill"><div id="pillLens" aria-hidden="true"><div id="pillLensRow"></div></div><span class="pillSheen" aria-hidden="true"></span></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="ng7Lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage id="ng7LensMap" x="0" y="0" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="13" xChannelSelector="R" yChannelSelector="G"/>
+    </filter></defs></svg>
   <button class="tab active" data-view="focus" type="button" role="tab" aria-selected="true">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <span data-i18n="tabFocus">تركيز</span>

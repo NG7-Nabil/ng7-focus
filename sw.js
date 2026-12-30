@@ -1,10 +1,13 @@
-/* NG7 FOCUS service worker v14.
+/* NG7 FOCUS service worker v15.
    Shell = network-first so a published update reaches installed copies on the
    next online open; cache is the offline fallback. Bump CACHE on publish. */
-const CACHE = "ng7-focus-v14";
+const CACHE = "ng7-focus-v15";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js",
-  "./manifest.webmanifest", "./icon.svg"
+  "./manifest.webmanifest", "./icon.svg", "./favicon.png",
+  "./icons/icon-192.png", "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
+  "./assets/ng7-letters.webp", "./assets/water-drop.mp3", "./assets/finish.mp3"
 ];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE)
